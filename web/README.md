@@ -1,8 +1,9 @@
 # OpenRTVE web
 
-En producción en **[openrtve.pages.dev](https://openrtve.pages.dev)**. Cómo usarla e
-instalarla como app, en el [README principal](../README.md#web); aquí, lo necesario
-para desarrollarla y publicarla.
+> La instancia web pública (`openrtve.pages.dev`) ha sido retirada por
+> requerimiento de RTVE. El repositorio despliega ahora en ese dominio únicamente
+> la página estática de aviso de [`../web-notice/`](../web-notice/). El código de
+> la app web se conserva aquí para desarrollo y autoalojamiento.
 
 La app de OpenRTVE como web instalable (PWA), para escritorio, Android e iPhone/iPad.
 Svelte 5 + TypeScript + Vite, con Shaka Player para el vídeo. La lógica es la de la app
@@ -17,27 +18,20 @@ las fichas y "Seguir viendo".
   rankings), que solo responden a páginas de `www.rtve.es`. Las reenvía
   `functions/rtve-proxy/recomsys/`, una Cloudflare Pages Function: solo esas rutas, solo
   para la propia app y con 5 minutos de caché.
-- **Los contadores de reproducción**, en `functions/api/playback-metrics.js`: incrementos
-  de reproducciones y tiempo que se agregan en una base D1 privada. No pasan vídeos
-  por este endpoint.
+- **Las portadas de sección sin CORS**, en `functions/rtve-proxy/portada/`: únicamente
+  rutas `play/.../index_apps.json` de `www.rtve.es`, con 90 segundos de caché, como
+  respaldo cuando el navegador bloquea la petición directa.
 
 El catálogo, las imágenes, el vídeo y las licencias van directos del navegador de cada
-usuario a RTVE.
+usuario a RTVE. No hay cuentas, cookies de seguimiento ni analítica.
 
 Al entrar se muestra un aviso sobre la independencia del proyecto, el origen de los
 vídeos y los derechos de sus titulares. Se recuerda durante la sesión de esa pestaña
 y puede volver a abrirse desde **Ajustes → Aviso sobre los contenidos**. Un enlace
 directo a un vídeo no inicia el reproductor hasta cerrar el aviso.
 
-El aviso y **Ajustes → Derechos y solicitudes de retirada** muestran el correo de
-contacto del responsable del proyecto y abren un mensaje con el asunto y los campos
-para identificar el contenido y el motivo de la solicitud. Ambos usan el contacto
-de `src/lib/ui/rightsContact.ts`.
-
-El aviso y **Ajustes → Privacidad** explican las métricas de reproducción. No hay
-cookies de seguimiento, identificadores de personas ni un historial central por
-espectador. Se respetan DNT y Global Privacy Control. Detalles y consultas en
-[docs/metricas-reproduccion.md](docs/metricas-reproduccion.md).
+El aviso y **Ajustes → Derechos y solicitudes de retirada** usan el contacto definido
+en `src/lib/ui/rightsContact.ts` (cámbialo si despliegas una copia propia).
 
 ## Rendimiento
 
@@ -64,11 +58,13 @@ Decisiones medidas que conviene no deshacer sin volver a medir:
 | Chrome, Edge, Firefox, Brave (escritorio y Android) | Widevine |
 | Safari (iPhone/iPad, iOS 17.1+) | Variante sin cifrar que RTVE publica para dispositivos sin Widevine (misma calidad) |
 
-## Desarrollo
+## Ejecutar en local
+
+Necesitas [Node.js](https://nodejs.org/) 22 o superior (Vite 8 requiere Node `>=20.19` o `>=22.12`):
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (incluye los proxies locales)
 npm test           # lógica; con LIVE=1 también contra la API real de RTVE
 npm run check      # tipos
 ```
@@ -77,36 +73,34 @@ npm run check      # tipos
 CSS comprimidos (`STARTUP_BUDGET_KB` en `vite.config.ts`): lo demás (pantallas,
 reproductor, Shaka) va en trozos aparte.
 
-## Publicar en Cloudflare Pages
+## Autoalojar tu propia copia en Cloudflare Pages
 
-Se publica sola: cada push a `main` que toca `web/` pasa por
-[`.github/workflows/web.yml`](../.github/workflows/web.yml), que comprueba tipos,
-tests y compilación (con su presupuesto de tamaño) y, si todo pasa, sube ese mismo
-`dist/` al proyecto `openrtve` de Cloudflare Pages. En los pull requests solo se
-comprueba. También se puede lanzar a mano desde *Actions → Web → Run workflow*.
+### Sin terminal (desde el navegador)
 
-Necesita dos secretos del repositorio (*Settings → Secrets and variables →
-Actions*):
+Es la opción más sencilla si quieres usarla en móvil, iPhone/iPad u ordenador (HTTPS
+gratis para Widevine y PWA, con los proxies ya integrados):
 
-- `CLOUDFLARE_ACCOUNT_ID`: el id de la cuenta (`npx wrangler whoami`).
-- `CLOUDFLARE_API_TOKEN`: un token de *My Profile → API Tokens → Create Token →
-  Custom token* con el permiso *Account → Cloudflare Pages → Edit*.
+1. Haz **Fork** del repositorio en GitHub.
+2. En [Cloudflare](https://dash.cloudflare.com/), ve a *Workers & Pages → Create →
+   Pages → Connect to Git* y selecciona tu fork.
+3. Elige un nombre propio para el proyecto y configura:
+   - **Root directory**: `web`
+   - **Build command**: `npm run build`
+   - **Build output directory**: `dist`
+4. Guarda y despliega. `.nvmrc` selecciona Node 22 y Cloudflare compila
+   automáticamente `functions/rtve-proxy/` junto con `dist/`.
 
-A mano, desde un ordenador con sesión en Cloudflare:
+### Desde la terminal (con Wrangler)
 
 ```sh
 npx wrangler login   # una vez
-npm run deploy       # compila y sube dist/ al proyecto "openrtve" (wrangler.toml)
+npm run deploy       # compila dist/ y te pide el nombre de tu proyecto en Cloudflare Pages
 ```
 
-`npm run deploy` sube también la función de `functions/`. `public/_headers` fija la
+`npm run deploy` sube también las funciones de `functions/`. `public/_headers` fija la
 caché (los recursos con hash, para siempre; la página y el service worker, siempre
 revalidados) y las cabeceras de seguridad. En otro alojamiento hay que reenviar
-`/rtve-proxy/recomsys/*` a `https://recomsys.rtve.es/*` de la misma forma; si no, las
-búsquedas predefinidas y las filas de rankings muestran un error.
+`/rtve-proxy/recomsys/*` a `https://recomsys.rtve.es/*` y `/rtve-proxy/portada/*` a
+`https://www.rtve.es/*` de la misma forma.
 
-Para probar la función en local: `npm run build && npx wrangler pages dev dist`.
-
-La base D1 de métricas debe tener aplicada la migración antes del despliegue:
-`npx wrangler d1 migrations apply PLAYBACK_METRICS --remote`.
-Para probarla sin tocar producción, usa `--local` y luego `wrangler pages dev dist`.
+Para probar las funciones de Cloudflare en local: `npm run build && npx wrangler pages dev dist`.

@@ -10,15 +10,21 @@ vídeo de RTVE (televisión, directos y archivo) a través de sus interfaces HTT
 con una interfaz propia: Jetpack Compose en Android y Svelte en la web. La radio y
 los pódcasts quedan fuera a propósito: como en la app oficial, son cosa de RTVE Audio.
 
+## Aviso
+
+La instancia web pública (`openrtve.pages.dev`) ha sido retirada por
+requerimiento de RTVE.
+
+Este repositorio se mantiene únicamente como código fuente abierto bajo licencia
+GPL-3.0. OpenRTVE no está afiliado a RTVE ni respaldado por ella. RTVE Play es
+una marca de la Corporación de Radio y Televisión Española.
+
 ## Dónde usarlo
 
 | Dispositivo | Cómo |
 | --- | --- |
-| Android y Android TV | App nativa: el APK de [*Releases*](#instalar-en-android) |
-| iPhone, iPad, ordenador y cualquier otro | Web: **[openrtve.pages.dev](https://openrtve.pages.dev)**, instalable como app ([más abajo](#web)) |
-
-OpenRTVE no está afiliado a RTVE ni respaldado por ella. RTVE Play es una marca
-de la Corporación de Radio y Televisión Española.
+| Android y Android TV | App nativa: el APK de [*Releases*](#instalar-en-android) o compilada desde el código |
+| iPhone, iPad, ordenador y cualquier otro | Web autoalojada o en local ([más abajo](#web)) |
 
 ## Qué hace
 
@@ -143,11 +149,34 @@ defecto* (RTVE no publica la verificación de dominio para terceros). La vía
 
 ## Web
 
-**[openrtve.pages.dev](https://openrtve.pages.dev)**: la misma app para todo lo
-que no es Android (iPhone, iPad, Mac, Windows, Linux, Chromebook), sin instalar
-nada. Comparte con Android las reglas de clasificación, el orden de episodios,
-las secciones de las fichas, "Seguir viendo" y "Mi lista": no es una versión
-recortada.
+La instancia web pública (`openrtve.pages.dev`) ya no está disponible. El código
+de la versión web sigue en [`web/`](web/): es la misma app para todo lo que no
+es Android (iPhone, iPad, Mac, Windows, Linux, Chromebook) y comparte con
+Android las reglas de clasificación, el orden de episodios, las secciones de las
+fichas, "Seguir viendo" y "Mi lista".
+
+### Ejecutarla por tu cuenta
+
+Hay dos formas sencillas de usarla sin modificar código:
+
+1. **En tu propia cuenta gratuita de Cloudflare Pages (sin instalar nada ni usar terminal)** — recomendable si la quieres en el móvil, iPhone/iPad u ordenador (incluye HTTPS para DRM e instalación como PWA):
+   1. Haz **Fork** de este repositorio en GitHub.
+   2. Entra en [Cloudflare](https://dash.cloudflare.com/) → *Workers & Pages* → *Create* → *Pages* → *Connect to Git* y elige tu fork.
+   3. Pon un nombre propio para el proyecto y configura:
+      - **Root directory**: `web`
+      - **Build command**: `npm run build`
+      - **Build output directory**: `dist`
+   4. Guarda y despliega. Cloudflare detecta automáticamente las funciones proxy de `web/functions/` y usa Node 22 gracias a `web/.nvmrc`.
+
+2. **En local en tu ordenador (sin cuenta en la nube)**:
+   - Instala [Node.js](https://nodejs.org/) (versión 22 o superior), descarga o clona este repositorio y ejecuta dentro de `web/`:
+     ```sh
+     npm install
+     npm run dev
+     ```
+   - Abre `http://localhost:5173` en el navegador.
+
+Más detalles técnicos y despliegue manual en [`web/README.md`](web/README.md).
 
 ### Instalarla como app
 
@@ -185,20 +214,14 @@ En Firefox de escritorio se usa como una web normal: Firefox no instala PWA.
 
 ### Privacidad
 
-Sin cuenta ni cookies de seguimiento. "Seguir viendo", "Mi lista" y los
-ajustes se guardan solo en ese navegador: no se sincronizan con otros
+Sin cuenta, sin analítica ni cookies de seguimiento. "Seguir viendo", "Mi lista"
+y los ajustes se guardan solo en ese navegador: no se sincronizan con otros
 dispositivos ni con la app de Android. El catálogo, las imágenes, el vídeo y las
-licencias van directos del navegador a RTVE. Por el servidor de la web pasan las
-recomendaciones de RTVE (Similares, búsquedas predefinidas y rankings), que RTVE
-solo sirve a su propio dominio, y las métricas agregadas de reproducción.
+licencias van directos del navegador a RTVE. Por el servidor de la web solo pasan
+las recomendaciones de RTVE (Similares, búsquedas predefinidas y rankings) y las
+portadas de sección que RTVE sirve sin cabeceras CORS.
 
-Estas métricas suman reproducciones, llegadas al final y tiempo por contenido y
-día en una base privada de Cloudflare. No guardan IP ni identificadores de usuario
-y respetan DNT y Global Privacy Control. El aviso inicial y Ajustes informan del
-tratamiento; su funcionamiento y conservación se detallan en
-[Métricas de reproducción](web/docs/metricas-reproduccion.md).
-
-La web está en [`web/`](web/): cómo desarrollarla, probarla y publicar tu propia
+La web está en [`web/`](web/): cómo desarrollarla, probarla y desplegar tu propia
 copia, en su [README](web/README.md).
 
 ## Compilar

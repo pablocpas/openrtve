@@ -1,0 +1,75 @@
+:root {
+  --accent: #ff6a47;
+  --bg: #090a0f;
+  --surface: #141620;
+  --text: #f2f2f5;
+  --muted: rgb(242 242 245 / 0.75);
+  --faint: rgb(242 242 245 / 0.5);
+  --outline: rgb(242 242 245 / 0.14);
+  --font: 'Roboto Flex', Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.card {
+  width: 100%;
+  max-width: 540px;
+  padding: clamp(24px, 4.5vw, 36px);
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.45);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: clamp(1.45rem, 4vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.copy {
+  display: grid;
+  gap: 14px;
+  color: var(--muted);
+}
+
+.copy p {
+  margin: 0;
+}
+
+.note {
+  font-size: 0.92rem;
+  color: var(--faint);
+}

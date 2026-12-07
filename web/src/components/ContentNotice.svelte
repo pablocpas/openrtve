@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PlaybackMetricsInfo from './PlaybackMetricsInfo.svelte';
   import { contentNotice } from '../lib/ui/contentNotice.svelte';
   import { rightsContactEmail, rightsContactUrl } from '../lib/ui/rightsContact';
 
@@ -41,8 +40,6 @@
       Para cuestiones de derechos o solicitudes de retirada de enlaces, contacta con el responsable de OpenRTVE en
       <a href={rightsContactUrl}>{rightsContactEmail}</a>, indicando el contenido afectado y el motivo de la solicitud.
     </p>
-    <p>Medimos las reproducciones y su duración, sin perfiles de usuario.</p>
-    <PlaybackMetricsInfo />
   </div>
   <div class="actions">
     <a class="btn btn-tonal" href="https://www.rtve.es/play/">Ir a RTVE Play</a>

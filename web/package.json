@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "deploy": "npm run build && npx --yes wrangler@4 pages deploy"
+    "deploy": "npm run build && npx --yes wrangler@4 pages deploy dist"
   },
   "dependencies": {
     "shaka-player": "4.16.55"

@@ -1,15 +1,15 @@
 name: Web
 
 # Cada cambio en web/ se comprueba (tipos, tests y compilación con su presupuesto de
-# tamaño); en main, si todo pasa, lo compilado se publica en Cloudflare Pages
-# (https://openrtve.pages.dev). Se publica el mismo dist/ que se ha probado.
+# tamaño). En main, Cloudflare Pages (https://openrtve.pages.dev) publica únicamente
+# el aviso estático de retirada de web-notice/ (sin la app, sin proxies y sin métricas).
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'web-notice/**', '.github/workflows/web.yml']
   pull_request:
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'web-notice/**', '.github/workflows/web.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,16 +37,8 @@ jobs:
       # Falla si el arranque pasa de su presupuesto de tamaño (vite.config.ts).
       - run: npm run build
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-dist
-          path: web/dist
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
   deploy:
-    name: Publicar en Cloudflare Pages
+    name: Publicar aviso en Cloudflare Pages
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -58,18 +50,12 @@ jobs:
       group: web-deploy
       cancel-in-progress: false
     steps:
-      # wrangler.toml y la función de functions/ salen del repositorio; dist/, de la comprobación.
       - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-dist
-          path: web/dist
 
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.162.0'
-          workingDirectory: web
+          workingDirectory: web-notice
           command: pages deploy --branch=main --commit-hash=${{ github.sha }} --commit-dirty=true

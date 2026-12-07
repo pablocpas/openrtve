@@ -1,0 +1,4 @@
+# Cloudflare Pages: aviso estático de retirada de openrtve.pages.dev (sin funciones ni métricas).
+name = "openrtve"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-01"
