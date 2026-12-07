@@ -97,6 +97,20 @@ npx wrangler login   # una vez
 npm run deploy       # compila dist/ y te pide el nombre de tu proyecto en Cloudflare Pages
 ```
 
+### Proteger con usuario y contraseña (opcional)
+
+Si quieres que tu despliegue en Cloudflare Pages sea privado, define dos variables
+de entorno cifradas (*Secret*) en **Settings → Variables and Secrets** del proyecto
+(en *Production* y, si quieres, en *Preview*):
+
+- `AUTH_USER`: el usuario.
+- `AUTH_PASS`: la contraseña.
+
+Vuelve a desplegar (o crea un nuevo despliegue desde *Deployments → Retry deployment*).
+Mientras existan esas dos variables, `functions/_middleware.js` pide usuario y
+contraseña antes de servir la web o los proxies y guarda la sesión 30 días en una
+cookie firmada `HttpOnly`. Si no se definen, la protección queda desactivada.
+
 `npm run deploy` sube también las funciones de `functions/`. `public/_headers` fija la
 caché (los recursos con hash, para siempre; la página y el service worker, siempre
 revalidados) y las cabeceras de seguridad. En otro alojamiento hay que reenviar

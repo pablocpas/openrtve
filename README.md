@@ -167,6 +167,7 @@ Hay dos formas sencillas de usarla sin modificar código:
       - **Build command**: `npm run build`
       - **Build output directory**: `dist`
    4. Guarda y despliega. Cloudflare detecta automáticamente las funciones proxy de `web/functions/` y usa Node 22 gracias a `web/.nvmrc`.
+   5. *(Opcional, para acceso privado)*: en *Settings → Variables and Secrets* añade `AUTH_USER` y `AUTH_PASS` como secretos y vuelve a desplegar; la web pedirá usuario y contraseña antes de cargar.
 
 2. **En local en tu ordenador (sin cuenta en la nube)**:
    - Instala [Node.js](https://nodejs.org/) (versión 22 o superior), descarga o clona este repositorio y ejecuta dentro de `web/`:

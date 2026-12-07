@@ -29,6 +29,7 @@ describe('portadas de sección sin CORS', () => {
 
     expect(await getText(PORTADA)).toBe('{"rows":[]}');
     expect(fetchMock.mock.calls.map(([href]) => href)).toEqual([PORTADA, VIA_PROXY]);
+    expect(fetchMock.mock.calls.map(([, init]) => init?.credentials)).toEqual(['omit', 'same-origin']);
 
     await getText(PORTADA);
     expect(fetchMock.mock.calls.map(([href]) => href)).toEqual([PORTADA, VIA_PROXY, VIA_PROXY]);

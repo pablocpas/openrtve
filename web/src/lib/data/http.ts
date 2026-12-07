@@ -95,7 +95,7 @@ async function fetchText(href: string, options: FetchOptions, proxied: boolean):
   try {
     response = await fetch(href, {
       signal,
-      credentials: 'omit',
+      credentials: proxied ? 'same-origin' : 'omit',
       referrerPolicy: 'no-referrer',
       cache: options.noStore ? 'no-store' : options.revalidate ? 'no-cache' : 'default',
     });
