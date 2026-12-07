@@ -187,9 +187,9 @@ son objetivos del nuevo producto, no métricas extraídas de RTVE Play.
 
 ## Configuración por formato
 
-La app móvil (`rtve.tablet.android` 8.9.1) lee `estructuraApple.json`
-(`Calls.ESTRUCTURA_URL`); `estructura2.json` se quedó atrás: el 24-11-2026 no
-traía ARTE.TV, que el menú oficial ya mostraba. La de Android TV
+La app móvil (`rtve.tablet.android` 8.9.3) lee `2027/estructura.json`
+(`Calls.ESTRUCTURA_URL`), que sustituye a `2026/estructuraApple.json` (8.9.1) y
+a `2026/estructura2.json` (que se quedó atrás el 24-11-2026 sin ARTE.TV). La de Android TV
 (`com.rtve.androidtv` 8.1.9) lee `estructuraAndroidTV2.json`, solo con el árbol
 `television`: menú distinto (añade `portada4k`, Cuéntame y Arxiu Catalunya;
 no trae canales temáticos, territoriales ni Participa), parrilla con Catalunya
