@@ -119,9 +119,47 @@ class CatalogRepositoryTest {
 
         repository.loadProgramExtras("169690")
 
-        assertTrue(client.lastUrl.orEmpty().contains("/programas/169690/videos.json?page=1"))
-        assertTrue(client.lastUrl.orEmpty().contains("type=39978,39980"))
-        assertTrue(client.lastUrl.orEmpty().contains("order=multimedia_date_emission%2Cdesc"))
+        assertEquals(
+            "https://api.rtve.es/api/programas/169690/videos.json?type=39978&type=39980&page=1&order=multimedia_date_emission%2Cdesc",
+            client.lastUrl,
+        )
+    }
+
+    @Test
+    fun `program videos, search and related match official query layout`() = runBlocking {
+        client.response = { """{"page":{"number":1,"totalPages":1,"items":[]}}""" }
+
+        repository.loadProgramVideos("169690", page = 2)
+        assertEquals(
+            "https://api.rtve.es/api/programas/169690/videos.json?type=39816&page=2&order=multimedia_date_emission%2Cdesc",
+            client.lastUrl,
+        )
+
+        repository.loadRelated(es.openrtve.domain.RelatedKind.FILM, "12345")
+        assertEquals(
+            "https://recomsys.rtve.es/recommendation/film?source=apps&item=/v/12345&did=&page=1",
+            client.lastUrl,
+        )
+
+        client.response = { """{"programs":{"page":{"items":[]}},"videos":{"page":{"items":[]}}}""" }
+        repository.search("la promesa")
+        assertEquals(
+            "https://api.rtve.es/api/search/results?search=la%20promesa&context=tve&tipology=video&type=completo",
+            client.lastUrl,
+        )
+    }
+
+    @Test
+    fun `explore fetches only the config for the current device`() = runBlocking {
+        client.response = { """{"television":{"menuBloques":[]}}""" }
+
+        repository.loadExplore(tv = false)
+        assertEquals(1, client.calls)
+        assertEquals(RtveUrls.REMOTE_CONFIG, client.lastUrl)
+
+        repository.loadExplore(tv = true)
+        assertEquals(2, client.calls)
+        assertEquals(RtveUrls.REMOTE_CONFIG_TV, client.lastUrl)
     }
 
     private fun home(title: String) = """{"title":"$title","rows":[]}"""

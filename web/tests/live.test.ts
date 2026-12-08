@@ -10,7 +10,7 @@ import { resolvePlayback } from '../src/lib/domain/playback';
 const live = process.env.LIVE === '1';
 
 async function get(url: string): Promise<string> {
-  const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 OpenRTVE-web-tests' } });
+  const response = await fetch(url, { headers: { 'User-Agent': 'App-RtvePlay-Android-8.9.3' } });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
   return response.text();
 }
@@ -43,7 +43,7 @@ describe.runIf(live)('API real de RTVE', () => {
     expect(program).toBeTruthy();
     const detail = parser.parseProgram(await get(`${RtveUrls.PROGRAMS}/${program.id}.json`));
     expect(detail.title).toBeTruthy();
-    const page = parser.parseVideoPage(await get(`${RtveUrls.PROGRAMS}/${program.id}/videos.json?page=1&type=39816`));
+    const page = parser.parseVideoPage(await get(`${RtveUrls.PROGRAMS}/${program.id}/videos.json?type=39816&page=1`));
     expect(page.items.length).toBeGreaterThan(0);
     const video = parser.parseVideo(await get(`${RtveUrls.VIDEOS}/${page.items[0].id}.json`));
     expect(video.item.programId).toBe(program.id);

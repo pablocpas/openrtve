@@ -35,7 +35,7 @@ class SafeHttpsClientTest {
     )
 
     @Test
-    fun `a document arrives with its etag and the request identifies the app`() {
+    fun `a document arrives with its etag and the request matches official api headers`() {
         responses[HOME] = { reply(it, 200, """{"ok":true}""", "ETag" to "W/\"v1\"") }
 
         val response = client.fetch(HOME)
@@ -43,8 +43,26 @@ class SafeHttpsClientTest {
         assertEquals("""{"ok":true}""", response.body)
         assertEquals("W/\"v1\"", response.etag)
         assertEquals(SafeHttpsClient.USER_AGENT, requests.single().header("User-Agent"))
-        assertEquals("application/json", requests.single().header("Accept"))
+        assertNull("la app oficial no envía Accept en catálogo", requests.single().header("Accept"))
         assertNull("sin etag no se revalida", requests.single().header("If-None-Match"))
+    }
+
+    @Test
+    fun `preview sprite and vtt requests send the tiivii customer header without api user agent`() {
+        val spriteUrl = "https://videopreviews.rtve.es/tiivii-previews/api/sprite?idasset=123"
+        val vttUrl = "https://img.rtve.es/vtt/123.vtt"
+        responses[spriteUrl] = { reply(it, 200, """{"spriteUrl":"a","vttUrl":"b"}""") }
+        responses[vttUrl] = { reply(it, 200, "WEBVTT") }
+
+        client.get(spriteUrl)
+        client.get(vttUrl)
+
+        assertEquals(2, requests.size)
+        for (req in requests) {
+            assertEquals(SafeHttpsClient.PREVIEWS_CUSTOMER_ID, req.header(SafeHttpsClient.PREVIEWS_CUSTOMER_HEADER))
+            assertNull("VodPreviewsWSClient no sobrescribe el User-Agent", req.header("User-Agent"))
+            assertNull(req.header("Accept"))
+        }
     }
 
     @Test

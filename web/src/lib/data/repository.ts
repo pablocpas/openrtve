@@ -138,25 +138,9 @@ export const repository = {
     return loadDocument(row.contentUrl, MODULE, (raw) => parser.parseModule(raw, row.title), options);
   },
 
-  /** Menú de Explorar, con las imágenes de la configuración de TV como reserva. */
-  async loadExplore(options?: LoadOptions): Promise<CatalogLoad<ExploreGroup[]>> {
-    const groups = await loadDocument(RtveUrls.REMOTE_CONFIG, CONFIG, parser.parseExplore, options);
-    let fallbacks = parser.NO_EXPLORE_IMAGES;
-    try {
-      fallbacks = (await loadDocument(RtveUrls.REMOTE_CONFIG_TV, CONFIG, parser.parseExploreImages, { signal: options?.signal })).value;
-    } catch (error) {
-      if (isAbort(error)) throw error;
-    }
-    return {
-      ...groups,
-      value: groups.value.map((group) => ({
-        ...group,
-        categories: group.categories.map((category) => {
-          const fallback = parser.exploreImageFor(fallbacks, category);
-          return { ...category, fallbackImageUrl: fallback && fallback !== category.imageUrl ? fallback : null };
-        }),
-      })),
-    };
+  /** Menú de Explorar desde la configuración oficial de móvil. */
+  loadExplore(options?: LoadOptions): Promise<CatalogLoad<ExploreGroup[]>> {
+    return loadDocument(RtveUrls.REMOTE_CONFIG, CONFIG, parser.parseExplore, options);
   },
 
   loadQuickFilters(signal?: AbortSignal): Promise<CatalogLoad<QuickFilter[]>> {
@@ -178,8 +162,9 @@ export const repository = {
 
   /** "Similares" según RTVE, sin el propio item ni contenido de pago. */
   loadRelated(kind: RelatedKind, id: string, signal?: AbortSignal): Promise<CatalogLoad<CatalogItem[]>> {
+    const pageParam = kind === 'film' ? '&page=1' : '';
     return loadDocument(
-      `${RtveUrls.RECOMMENDATIONS}/${kind}?source=apps&item=/${RELATED_PREFIX[kind]}/${enc(id)}`,
+      `${RtveUrls.RECOMMENDATIONS}/${kind}?source=apps&item=/${RELATED_PREFIX[kind]}/${enc(id)}&did=${pageParam}`,
       PROGRAM,
       (raw) => parser.parseVideoPage(raw).items.filter((it) => it.id !== id && !it.paid).slice(0, MAX_RELATED),
       { signal },
@@ -214,15 +199,15 @@ export const repository = {
   ): Promise<CatalogLoad<CatalogPage>> {
     let url = `${RtveUrls.PROGRAMS}/${enc(programId)}`;
     if (seasonId) url += `/temporadas/${enc(seasonId)}`;
-    url += `/videos.json?page=${page}`;
-    if (completeOnly) url += `&type=${RtveTypes.COMPLETE}`;
-    url += `&order=${enc(orderApiValue(order))}`;
+    url += '/videos.json?';
+    if (completeOnly) url += `type=${RtveTypes.COMPLETE}&`;
+    url += `page=${page}&order=${enc(orderApiValue(order))}`;
     return loadDocument(url, PROGRAM, parser.parseVideoPage, { signal });
   },
 
   /** Fragmentos y avances de un programa, separados de sus episodios completos. */
   loadProgramExtras(programId: string, page = 1, signal?: AbortSignal): Promise<CatalogLoad<CatalogPage>> {
-    const url = `${RtveUrls.PROGRAMS}/${enc(programId)}/videos.json?page=${page}&type=${RtveTypes.FRAGMENT},${RtveTypes.PREVIEW}&order=${enc(orderApiValue('NEWEST_FIRST'))}`;
+    const url = `${RtveUrls.PROGRAMS}/${enc(programId)}/videos.json?type=${RtveTypes.FRAGMENT}&type=${RtveTypes.PREVIEW}&page=${page}&order=${enc(orderApiValue('NEWEST_FIRST'))}`;
     return loadDocument(url, PROGRAM, parser.parseVideoPage, { signal });
   },
 

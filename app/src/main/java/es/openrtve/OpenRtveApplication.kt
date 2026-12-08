@@ -18,13 +18,13 @@ class OpenRtveApplication : Application(), SingletonImageLoader.Factory {
         AppContainer(applicationContext)
     }
 
-    // Comparte el cliente OkHttp (conexión HTTP/2, allowlist), ajusta el tamaño pedido y fija una caché de disco propia.
+    // Comparte el cliente OkHttp (conexión HTTP/2, allowlist) con el User-Agent de Glide, ajusta el tamaño pedido y fija una caché de disco propia.
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
                 // Cada imagen del servicio de RTVE se pide al tamaño en que se pinta.
                 add(RtveImageSizeInterceptor())
-                add(OkHttpNetworkFetcherFactory(callFactory = { container.okHttpClient }))
+                add(OkHttpNetworkFetcherFactory(callFactory = { container.imageHttpClient }))
             }
             .diskCache {
                 DiskCache.Builder()

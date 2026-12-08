@@ -30,65 +30,44 @@ export const isAbort = (error: unknown) => error instanceof DOMException && erro
 const TIMEOUT_MS = 15_000;
 
 /**
- * Hosts de RTVE que solo responden a páginas de `www.rtve.es` (sin CORS para nadie
- * más): las recomendaciones de `recomsys` (Similares, búsquedas predefinidas y
- * rankings). Se piden a la propia web, que las reenvía: en Cloudflare Pages, la
- * función `functions/rtve-proxy/recomsys/`; en desarrollo, el proxy de Vite.
+ * Catálogo, portadas, recomendaciones y previews van por la propia web (`/rtve-proxy/...`):
+ * en Cloudflare Pages las reenvían `functions/rtve-proxy/*` con las cabeceras de la app
+ * oficial y sin enviar el `Origin` de esta web a RTVE; en desarrollo, el proxy de Vite.
+ * Solo vídeo (`ztnr`/CDN), Widevine e imágenes (`<img>` sin `Origin`) van directos.
  */
-const PROXIED_HOSTS: Record<string, string> = { 'recomsys.rtve.es': 'rtve-proxy/recomsys' };
+const PROXIED_HOSTS: Record<string, string> = {
+  'api.rtve.es': 'rtve-proxy/api',
+  'api2.rtve.es': 'rtve-proxy/api2',
+  'www.rtve.es': 'rtve-proxy/www',
+  'recomsys.rtve.es': 'rtve-proxy/recomsys',
+  'videopreviews.rtve.es': 'rtve-proxy/previews',
+};
 
-/**
- * Portadas de sección (`www.rtve.es/play/<sección>/index_apps.json`): RTVE pone CORS
- * en unas y no en otras. Se piden directamente y, si el navegador las bloquea, por
- * `functions/rtve-proxy/portada/`; las bloqueadas se recuerdan para no repetir el intento.
- */
-const PORTADA_PATH = /^\/play(\/[a-z0-9-]+)+\/index_apps\.json$/;
-const blockedPortadas = new Set<string>();
-
-/** Reenvío de la propia web para una URL de RTVE; `always` si el directo nunca funciona. */
-function proxyFor(url: string): { href: string; always: boolean } | null {
+export function proxyHrefFor(url: string): string | null {
   if (typeof document === 'undefined') return null;
   const parsed = new URL(url);
-  const prefix = PROXIED_HOSTS[parsed.hostname];
-  if (prefix) return { href: new URL(`./${prefix}${parsed.pathname}${parsed.search}`, document.baseURI).href, always: true };
-  if (parsed.hostname === 'www.rtve.es' && !parsed.search && PORTADA_PATH.test(parsed.pathname)) {
-    return { href: new URL(`./rtve-proxy/portada${parsed.pathname}`, document.baseURI).href, always: blockedPortadas.has(url) };
-  }
-  return null;
+  const prefix = PROXIED_HOSTS[parsed.hostname.toLowerCase()];
+  if (!prefix) return null;
+  return new URL(`./${prefix}${parsed.pathname}${parsed.search}`, document.baseURI).href;
 }
 
 export interface FetchOptions {
   signal?: AbortSignal;
-  /**
-   * Pide al navegador que revalide con el servidor (ETag/Last-Modified): un 304 no
-   * descarga nada. Se hace con `cache: 'no-cache'` y no con `If-None-Match` a mano,
-   * que no es una cabecera simple y forzaría una petición previa de CORS.
-   */
+  /** Revalida con el servidor (`no-cache`) sin añadir cabeceras que disparen preflight CORS. */
   revalidate?: boolean;
   /** Para tokens de DRM: ni se guarda ni se reutiliza. */
   noStore?: boolean;
 }
 
 /**
- * GET de texto a un host de RTVE. Solo HTTPS a `rtve.es` y sus subdominios, sin
- * cabeceras propias (así no hay petición previa de CORS) y con tiempo máximo.
+ * GET de texto a un host de RTVE. Solo HTTPS a `rtve.es` y sus subdominios, con tiempo
+ * máximo y reenvío por la propia web para no exponer `Origin` a los servicios de catálogo.
  */
 export async function getText(url: string, options: FetchOptions = {}): Promise<string> {
   requireAllowed(url);
-  const proxy = proxyFor(url);
-  if (proxy?.always) return fetchText(proxy.href, options, true);
-  try {
-    return await fetchText(url, options, false);
-  } catch (error) {
-    // Sin CORS, el navegador da el mismo TypeError que sin red: se prueba el reenvío.
-    if (!proxy || !(error instanceof TypeError) || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw error;
-    const text = await fetchText(proxy.href, options, true);
-    blockedPortadas.add(url);
-    return text;
-  }
-}
-
-async function fetchText(href: string, options: FetchOptions, proxied: boolean): Promise<string> {
+  const proxiedHref = proxyHrefFor(url);
+  const href = proxiedHref ?? url;
+  const proxied = proxiedHref != null;
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let response: Response;
@@ -104,7 +83,7 @@ async function fetchText(href: string, options: FetchOptions, proxied: boolean):
     throw error;
   }
   if (!response.ok) throw new HttpStatusError(response.status);
-  // Las redirecciones también deben quedarse en RTVE.
+  // Las redirecciones directas también deben quedarse en RTVE.
   if (response.url && !proxied) requireAllowed(response.url);
   return response.text();
 }

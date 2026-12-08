@@ -15,6 +15,8 @@
  *   RTVE), así que RTVE recibe una petición por portada y no una por usuario.
  */
 
+import { OFFICIAL_API_USER_AGENT } from '../../../lib/officialClient.js';
+
 const UPSTREAM = 'https://www.rtve.es/';
 const CACHE_SECONDS = 90;
 const PORTADA_PATH = /^play(\/[a-z0-9-]+)+\/index_apps\.json$/;
@@ -41,7 +43,7 @@ export async function onRequestGet({ request, params, waitUntil }) {
   try {
     upstream = await fetch(target, {
       redirect: 'manual',
-      headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; OpenRTVE)' },
+      headers: { 'User-Agent': OFFICIAL_API_USER_AGENT },
     });
   } catch {
     return text(504, 'RTVE no responde');
@@ -56,7 +58,7 @@ export async function onRequestGet({ request, params, waitUntil }) {
       'X-Content-Type-Options': 'nosniff',
     },
   });
-  if (upstream.ok) waitUntil(cache.put(cacheKey, response.clone()));
+  if (upstream.ok) waitUntil?.(cache.put(cacheKey, response.clone()));
   return response;
 }
 

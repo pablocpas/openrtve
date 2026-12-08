@@ -92,39 +92,13 @@ class DefaultCatalogRepository(
         parse = parser::parseHome,
     )
 
-    override suspend fun loadExplore(forceRefresh: Boolean, tv: Boolean): CatalogLoad<List<ExploreGroup>> {
-        val (primary, secondary) = if (tv) RtveUrls.REMOTE_CONFIG_TV to RtveUrls.REMOTE_CONFIG else RtveUrls.REMOTE_CONFIG to RtveUrls.REMOTE_CONFIG_TV
-        val groups = loadDocument(
-            url = primary,
-            forceRefresh = forceRefresh,
-            freshForMillis = CONFIG_FRESH_MS,
-            staleForMillis = CONFIG_STALE_MS,
-            parse = parser::parseExplore,
-        )
-        // Imágenes de reserva de la otra configuración; si no llega, el menú sigue igual.
-        val fallbacks = try {
-            loadDocument(
-                url = secondary,
-                forceRefresh = false,
-                freshForMillis = CONFIG_FRESH_MS,
-                staleForMillis = CONFIG_STALE_MS,
-                parse = parser::parseExploreImages,
-            ).value
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            ExploreImages()
-        }
-        return groups.copy(
-            value = groups.value.map { group ->
-                group.copy(
-                    categories = group.categories.map { category ->
-                        category.copy(fallbackImageUrl = fallbacks.forCategory(category)?.takeIf { it != category.imageUrl })
-                    },
-                )
-            },
-        )
-    }
+    override suspend fun loadExplore(forceRefresh: Boolean, tv: Boolean): CatalogLoad<List<ExploreGroup>> = loadDocument(
+        url = if (tv) RtveUrls.REMOTE_CONFIG_TV else RtveUrls.REMOTE_CONFIG,
+        forceRefresh = forceRefresh,
+        freshForMillis = CONFIG_FRESH_MS,
+        staleForMillis = CONFIG_STALE_MS,
+        parse = parser::parseExplore,
+    )
 
     override suspend fun loadQuickFilters(): CatalogLoad<List<QuickFilter>> = loadDocument(
         url = RtveUrls.QUICK_SEARCHES,
@@ -144,7 +118,7 @@ class DefaultCatalogRepository(
 
     // Las búsquedas no se persisten: solo interesa el resultado del momento.
     override suspend fun search(query: String): SearchResults {
-        val url = "${RtveUrls.SEARCH}?search=${encode(query)}&context=tve&tipology=video&type=completo"
+        val url = "${RtveUrls.SEARCH}?search=${encodeQuery(query)}&context=tve&tipology=video&type=completo"
         return fetchParsed(url, parser::parseSearch)
     }
 
@@ -152,7 +126,12 @@ class DefaultCatalogRepository(
         fetchParsed("${RtveUrls.SEARCH_PAGES}$relativeQuery&page=$page", parser::parseVideoPage)
 
     override suspend fun loadRelated(kind: RelatedKind, id: String): CatalogLoad<List<CatalogItem>> = loadDocument(
-        url = "${RtveUrls.RECOMMENDATIONS}/${kind.path}?source=apps&item=/${kind.itemPrefix}/${encode(id)}",
+        url = buildString {
+            append(RtveUrls.RECOMMENDATIONS).append('/').append(kind.path)
+            append("?source=apps&item=/").append(kind.itemPrefix).append('/').append(encode(id))
+            append("&did=")
+            if (kind == RelatedKind.FILM) append("&page=1")
+        },
         forceRefresh = false,
         freshForMillis = PROGRAM_FRESH_MS,
         staleForMillis = PROGRAM_STALE_MS,
@@ -221,8 +200,9 @@ class DefaultCatalogRepository(
         val path = buildString {
             append(PROGRAMS_BASE).append('/').append(encode(programId))
             if (seasonId != null) append("/temporadas/").append(encode(seasonId))
-            append("/videos.json?page=").append(page)
-            if (completeOnly) append("&type=").append(RtveTypes.COMPLETE)
+            append("/videos.json?")
+            if (completeOnly) append("type=").append(RtveTypes.COMPLETE).append('&')
+            append("page=").append(page)
             append("&order=").append(encode(order.apiValue))
         }
         return loadDocument(
@@ -240,7 +220,7 @@ class DefaultCatalogRepository(
         order: EpisodeOrder,
         forceRefresh: Boolean,
     ): CatalogLoad<CatalogPage> = loadDocument(
-        url = "$PROGRAMS_BASE/${encode(programId)}/videos.json?page=$page&type=${RtveTypes.FRAGMENT},${RtveTypes.PREVIEW}&order=${encode(order.apiValue)}",
+        url = "$PROGRAMS_BASE/${encode(programId)}/videos.json?type=${RtveTypes.FRAGMENT}&type=${RtveTypes.PREVIEW}&page=$page&order=${encode(order.apiValue)}",
         forceRefresh = forceRefresh,
         freshForMillis = PROGRAM_FRESH_MS,
         staleForMillis = PROGRAM_STALE_MS,
@@ -248,6 +228,8 @@ class DefaultCatalogRepository(
     )
 
     private fun encode(segment: String): String = URLEncoder.encode(segment, "UTF-8")
+
+    private fun encodeQuery(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     /** Descarga en IO y parseo en Default: ningún endpoint devuelve el trabajo de JSON/VTT a Main. */
     private suspend fun <T> fetchParsed(url: String, parse: (String) -> T): T =
@@ -316,7 +298,7 @@ class DefaultCatalogRepository(
         const val PROGRAM_STALE_MS = 7 * 24 * 60 * 60 * 1_000L
         const val CONFIG_FRESH_MS = 60 * 60 * 1_000L
         const val CONFIG_STALE_MS = 7 * 24 * 60 * 60 * 1_000L
-        const val PROGRAMS_BASE = "https://www.rtve.es/api/programas"
+        const val PROGRAMS_BASE = "https://api.rtve.es/api/programas"
         const val VIDEOS_BASE = "https://api.rtve.es/api/videos"
         const val PREVIEWS_BASE = "https://videopreviews.rtve.es/tiivii-previews/api"
         const val MAX_RELATED = 24

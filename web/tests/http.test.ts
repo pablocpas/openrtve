@@ -1,53 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getText, proxyHrefFor } from '../src/lib/data/http';
 
 const SITE = 'https://openrtve.pages.dev/';
-const PORTADA = 'https://www.rtve.es/play/la-1/index_apps.json';
-const VIA_PROXY = `${SITE}rtve-proxy/portada/play/la-1/index_apps.json`;
 
-// Cada test carga http.ts de nuevo: las portadas bloqueadas se recuerdan por sesión.
-async function freshGetText() {
-  vi.resetModules();
-  return (await import('../src/lib/data/http')).getText;
-}
-
-describe('portadas de sección sin CORS', () => {
+describe('reenvío de peticiones JSON de RTVE por la propia web', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.stubGlobal('document', { baseURI: SITE });
-    fetchMock = vi.fn();
+    fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('si el navegador bloquea la portada, se pide por el reenvío y después ya directamente por él', async () => {
-    const getText = await freshGetText();
-    fetchMock.mockImplementation(async (href: string) => {
-      if (href === PORTADA) throw new TypeError('Failed to fetch');
-      return new Response('{"rows":[]}');
-    });
+  it('reenvía api, api2, www, recomsys y previews por /rtve-proxy/ con same-origin', async () => {
+    const cases: [string, string][] = [
+      ['https://api.rtve.es/api/collection/27.json', `${SITE}rtve-proxy/api/api/collection/27.json`],
+      ['https://api2.rtve.es/api/lives/agr-directos/1/directos.json', `${SITE}rtve-proxy/api2/api/lives/agr-directos/1/directos.json`],
+      ['https://www.rtve.es/play/la-1/index_apps.json', `${SITE}rtve-proxy/www/play/la-1/index_apps.json`],
+      ['https://recomsys.rtve.es/recommendation/program?source=apps&item=/pr/1&did=', `${SITE}rtve-proxy/recomsys/recommendation/program?source=apps&item=/pr/1&did=`],
+      ['https://videopreviews.rtve.es/tiivii-previews/api/sprite?idasset=1', `${SITE}rtve-proxy/previews/tiivii-previews/api/sprite?idasset=1`],
+    ];
 
-    expect(await getText(PORTADA)).toBe('{"rows":[]}');
-    expect(fetchMock.mock.calls.map(([href]) => href)).toEqual([PORTADA, VIA_PROXY]);
-    expect(fetchMock.mock.calls.map(([, init]) => init?.credentials)).toEqual(['omit', 'same-origin']);
+    for (const [original, expected] of cases) {
+      expect(proxyHrefFor(original)).toBe(expected);
+      await getText(original);
+    }
 
-    await getText(PORTADA);
-    expect(fetchMock.mock.calls.map(([href]) => href)).toEqual([PORTADA, VIA_PROXY, VIA_PROXY]);
+    expect(fetchMock.mock.calls.map(([href]) => href)).toEqual(cases.map(([, expected]) => expected));
+    expect(fetchMock.mock.calls.every(([, init]) => init?.credentials === 'same-origin')).toBe(true);
   });
 
-  it('las portadas con CORS no pasan por el reenvío', async () => {
-    const getText = await freshGetText();
-    fetchMock.mockResolvedValue(new Response('{}'));
+  it('otros subdominios permitidos de RTVE (p. ej. un VTT en img.rtve.es) van directos sin credenciales', async () => {
+    const vtt = 'https://img.rtve.es/vtt/123.vtt';
+    expect(proxyHrefFor(vtt)).toBeNull();
+    await getText(vtt);
 
-    await getText(PORTADA);
-    expect(fetchMock.mock.calls.map(([href]) => href)).toEqual([PORTADA]);
+    expect(fetchMock.mock.calls[0][0]).toBe(vtt);
+    expect(fetchMock.mock.calls[0][1]?.credentials).toBe('omit');
   });
 
-  it('el resto de documentos de RTVE no se reenvían: un fallo sigue siendo un fallo', async () => {
-    const getText = await freshGetText();
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-
-    await expect(getText('https://api.rtve.es/api/collection/27.json')).rejects.toBeInstanceOf(TypeError);
+  it('un fallo HTTP propaga HttpStatusError sin reintentar fuera del proxy', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('not found', { status: 404 }));
+    await expect(getText('https://api.rtve.es/api/videos/1.json')).rejects.toThrow('HTTP 404');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

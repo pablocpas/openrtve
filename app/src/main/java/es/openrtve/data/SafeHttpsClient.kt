@@ -46,12 +46,18 @@ class SafeHttpsClient(
     override fun fetch(url: String, etag: String?): TextResponse {
         var target = url
         repeat(MAX_REDIRECTS + 1) { hop ->
-            val request = Request.Builder()
+            val requestBuilder = Request.Builder()
                 .url(target)
-                .header("Accept", "application/json")
-                .header("User-Agent", USER_AGENT)
-                .apply { if (etag != null && hop == 0) header("If-None-Match", etag) }
-                .build()
+                .apply {
+                    if (isPreviewsHost(target)) {
+                        // VodPreviewsWSClient de la app oficial solo envía esta cabecera y el UA por defecto de OkHttp.
+                        header(PREVIEWS_CUSTOMER_HEADER, PREVIEWS_CUSTOMER_ID)
+                    } else {
+                        header("User-Agent", USER_AGENT)
+                    }
+                    if (etag != null && hop == 0) header("If-None-Match", etag)
+                }
+            val request = requestBuilder.build()
             val document = client.newCall(request).readInterruptibly { response ->
                 when {
                     response.code == 304 && etag != null -> TextResponse(body = null, etag = etag)
@@ -104,19 +110,27 @@ class SafeHttpsClient(
     }
 
     companion object {
-        val USER_AGENT = "OpenRTVE-Android/${BuildConfig.VERSION_NAME}"
+        /** Cabecera `User-Agent` que envían las interfaces Retrofit (`Clients`) de RTVE Play. */
+        val USER_AGENT: String get() = OfficialClient.apiUserAgent
+        /** Cabecera `User-Agent` propia para servicios ajenos a RTVE (actualizaciones en GitHub Releases). */
+        val APP_USER_AGENT = "OpenRTVE-Android/${BuildConfig.VERSION_NAME}"
+        const val PREVIEWS_CUSTOMER_HEADER = OfficialClient.PREVIEWS_CUSTOMER_HEADER
+        const val PREVIEWS_CUSTOMER_ID = OfficialClient.PREVIEWS_CUSTOMER_ID
+        private const val PREVIEWS_HOST = "videopreviews.rtve.es"
         private const val MAX_REDIRECTS = 3
 
+        private fun isPreviewsHost(url: String): Boolean = runCatching {
+            val uri = URI(url)
+            uri.host.equals(PREVIEWS_HOST, ignoreCase = true) ||
+                uri.path.orEmpty().endsWith(".vtt", ignoreCase = true)
+        }.getOrDefault(false)
+
         /**
-         * Peticiones simultáneas por host. Los de RTVE sirven HTTP/2 y admiten 100 flujos
-         * por conexión (`MAX_CONCURRENT_STREAMS`, el mínimo que recomienda RFC 9113): el
-         * límite de OkHttp (5, pensado para HTTP/1.1, como los 6 de los navegadores) solo
-         * hace esperar turno. Con imágenes pequeñas manda la latencia: las 34 de Explorar,
-         * recién redimensionadas, tardan ~2,4 s con 5, ~0,8 s con 16 y ~0,4 s con 32
-         * (medido el 01-11-2026). 32 cubre una pantalla entera sin acercarse al techo del
-         * servidor ni al global de OkHttp (64), que comparten catálogo, imágenes y vídeo.
+         * Peticiones simultáneas por host: en línea con el límite por defecto de OkHttp
+         * en la app oficial (5) más el margen mínimo para compartir el pool entre catálogo
+         * e imágenes sin generar ráfagas agresivas sobre `img.rtve.es` ni `api.rtve.es`.
          */
-        private const val MAX_REQUESTS_PER_HOST = 32
+        private const val MAX_REQUESTS_PER_HOST = 6
 
         /** Cliente base de la app: timeouts y allowlist en cada salto. Lo comparten catálogo e imágenes. */
         fun buildOkHttpClient(hostPolicy: RtveHostPolicy): OkHttpClient = OkHttpClient.Builder()

@@ -14,7 +14,7 @@ export const RtveUrls = {
   /** Base de las páginas siguientes de cada bloque de búsqueda: se le añade su `query` relativo. */
   SEARCH_PAGES: 'https://api.rtve.es/api/search',
   RECOMMENDATIONS: 'https://recomsys.rtve.es/recommendation',
-  PROGRAMS: 'https://www.rtve.es/api/programas',
+  PROGRAMS: 'https://api.rtve.es/api/programas',
   VIDEOS: 'https://api.rtve.es/api/videos',
   LIVES: 'https://api.rtve.es/api/lives',
   PREVIEWS: 'https://videopreviews.rtve.es/tiivii-previews/api',

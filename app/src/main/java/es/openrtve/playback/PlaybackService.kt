@@ -7,14 +7,12 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import es.openrtve.OpenRtveApplication
-import es.openrtve.data.SafeHttpsClient
+import es.openrtve.data.OfficialClient
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
@@ -22,12 +20,15 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        // Manifiestos, segmentos y licencias por el OkHttp de la app: mismo pool de
-        // conexiones (HTTP/2) y el mismo User-Agent que el resto de peticiones.
-        val http = OkHttpDataSource.Factory((application as OpenRtveApplication).container.mediaHttpClient)
-            .setUserAgent(SafeHttpsClient.USER_AGENT)
+        // Manifiestos y segmentos como en VodPlayer/LivePlayer del APK oficial:
+        // DefaultHttpDataSource con su User-Agent y timeouts de 8 s; DRM usa el
+        // DefaultDrmSessionManagerProvider por defecto (Dalvik/...).
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(OfficialClient.playerUserAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(PLAYER_HTTP_TIMEOUT_MS)
+            .setReadTimeoutMs(PLAYER_HTTP_TIMEOUT_MS)
         val mediaSources = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
-            .setDrmSessionManagerProvider(DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) })
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSources)
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
@@ -56,6 +57,7 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val SEEK_INCREMENT_MS = 10_000L
+        const val PLAYER_HTTP_TIMEOUT_MS = 8_000
     }
 
     override fun onGetSession(

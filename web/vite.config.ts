@@ -66,17 +66,43 @@ function checkStartupBudget(outDir: string, startup: string[]) {
 }
 
 /** Lo mismo que hacen las funciones de Cloudflare (functions/rtve-proxy/), para desarrollo. */
+const OFFICIAL_UA = { 'User-Agent': 'App-RtvePlay-Android-8.9.3' };
 const rtveProxy = {
+  '/rtve-proxy/api2': {
+    target: 'https://api2.rtve.es',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/rtve-proxy\/api2/, ''),
+    headers: OFFICIAL_UA,
+  },
+  '/rtve-proxy/api': {
+    target: 'https://api.rtve.es',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/rtve-proxy\/api/, ''),
+    headers: OFFICIAL_UA,
+  },
+  '/rtve-proxy/www': {
+    target: 'https://www.rtve.es',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/rtve-proxy\/www/, ''),
+    headers: OFFICIAL_UA,
+  },
   '/rtve-proxy/recomsys': {
     target: 'https://recomsys.rtve.es',
     changeOrigin: true,
     rewrite: (path: string) => path.replace(/^\/rtve-proxy\/recomsys/, ''),
-    headers: { Origin: 'https://www.rtve.es', Referer: 'https://www.rtve.es/' },
+    headers: OFFICIAL_UA,
   },
   '/rtve-proxy/portada': {
     target: 'https://www.rtve.es',
     changeOrigin: true,
     rewrite: (path: string) => path.replace(/^\/rtve-proxy\/portada/, ''),
+    headers: OFFICIAL_UA,
+  },
+  '/rtve-proxy/previews': {
+    target: 'https://videopreviews.rtve.es',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/rtve-proxy\/previews/, ''),
+    headers: { 'tiivii-previews-customer-id': 'rtve' },
   },
 };
 

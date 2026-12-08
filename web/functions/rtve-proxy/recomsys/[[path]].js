@@ -12,6 +12,8 @@
  *   una petición por lista y no una por usuario.
  */
 
+import { OFFICIAL_API_USER_AGENT } from '../../../lib/officialClient.js';
+
 const UPSTREAM = 'https://recomsys.rtve.es/';
 const CACHE_SECONDS = 300;
 const MAX_QUERY_LENGTH = 512;
@@ -40,10 +42,7 @@ export async function onRequestGet({ request, params, waitUntil }) {
   try {
     upstream = await fetch(target, {
       headers: {
-        Origin: 'https://www.rtve.es',
-        Referer: 'https://www.rtve.es/',
-        Accept: 'application/json',
-        'User-Agent': 'Mozilla/5.0 (compatible; OpenRTVE)',
+        'User-Agent': OFFICIAL_API_USER_AGENT,
       },
     });
   } catch {
@@ -58,7 +57,7 @@ export async function onRequestGet({ request, params, waitUntil }) {
       'X-Content-Type-Options': 'nosniff',
     },
   });
-  if (upstream.ok) waitUntil(cache.put(cacheKey, response.clone()));
+  if (upstream.ok) waitUntil?.(cache.put(cacheKey, response.clone()));
   return response;
 }
 

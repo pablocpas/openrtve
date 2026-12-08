@@ -172,7 +172,7 @@ class AppUpdates(
         val request = Request.Builder()
             .url(LATEST_RELEASE_URL)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", SafeHttpsClient.USER_AGENT)
+            .header("User-Agent", SafeHttpsClient.APP_USER_AGENT)
             .build()
         val body = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw HttpStatusException(response.code)
@@ -186,7 +186,7 @@ class AppUpdates(
         downloads.listFiles()?.forEach { it.delete() }
         val partial = downloads.resolve("openrtve-${release.version}.apk.part")
         val digest = MessageDigest.getInstance("SHA-256")
-        val request = Request.Builder().url(release.apkUrl).header("User-Agent", SafeHttpsClient.USER_AGENT).build()
+        val request = Request.Builder().url(release.apkUrl).header("User-Agent", SafeHttpsClient.APP_USER_AGENT).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw HttpStatusException(response.code)
             val total = response.body.contentLength().takeIf { it > 0 } ?: release.sizeBytes
