@@ -111,7 +111,7 @@ class SafeHttpsClient(
 
     companion object {
         /** Cabecera `User-Agent` que envían las interfaces Retrofit (`Clients`) de RTVE Play. */
-        val USER_AGENT: String get() = OfficialClient.apiUserAgent
+        const val USER_AGENT = OfficialClient.API_USER_AGENT
         /** Cabecera `User-Agent` propia para servicios ajenos a RTVE (actualizaciones en GitHub Releases). */
         val APP_USER_AGENT = "OpenRTVE-Android/${BuildConfig.VERSION_NAME}"
         const val PREVIEWS_CUSTOMER_HEADER = OfficialClient.PREVIEWS_CUSTOMER_HEADER

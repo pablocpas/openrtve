@@ -8,17 +8,12 @@ import es.openrtve.data.DefaultCatalogRepository
 import es.openrtve.data.DrmTokenClient
 import es.openrtve.data.Favorites
 import es.openrtve.data.OfficialClient
-import es.openrtve.data.OfficialVersionCheck
 import es.openrtve.data.RawDocumentCache
 import es.openrtve.data.RtveJsonParser
 import es.openrtve.data.SafeHttpsClient
 import es.openrtve.data.WatchHistory
 import es.openrtve.domain.PlaybackResolver
 import es.openrtve.domain.RtveHostPolicy
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 class AppContainer(context: Context) {
@@ -38,8 +33,6 @@ class AppContainer(context: Context) {
         }
         .build()
     private val httpClient = SafeHttpsClient(okHttpClient, hostPolicy)
-    /** Versión oficial a anunciar: la guardada se adopta antes de la primera petición y se refresca al arrancar. */
-    private val officialVersion = OfficialVersionCheck(context, httpClient)
     val documentCache = RawDocumentCache(context.cacheDir.resolve("catalog"))
     val catalogRepository = DefaultCatalogRepository(
         httpClient = httpClient,
@@ -54,10 +47,4 @@ class AppContainer(context: Context) {
     val favorites = Favorites(context.filesDir.resolve("favorites.json"))
     val playbackResolver = PlaybackResolver()
     val drmTokenClient = DrmTokenClient(httpClient)
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    init {
-        scope.launch { officialVersion.refresh() }
-    }
 }
